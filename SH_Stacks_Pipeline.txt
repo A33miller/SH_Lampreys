@@ -1,0 +1,8 @@
+#############  Southern Hemisphere Stacks Pipeline Code used ###############
+
+#### Originally created: 20210206
+#### Last updated:  20210206
+
+#### Working directory:    
+
+
