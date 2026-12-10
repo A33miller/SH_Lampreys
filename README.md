@@ -1,3 +1,3 @@
 # SH_Lamprey_popGen
 
-# Analyses of Southern Hemisphere lampreys - Geotriidae and Mordaciidae
+# An attempt to weave Indigenous Peoples’ perspectives and molecular ecology: A case study of Southern Hemisphere pouched lamprey with the Waikawa whānau in Aotearoa New Zealand
