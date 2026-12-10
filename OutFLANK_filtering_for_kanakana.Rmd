@@ -1,0 +1,568 @@
+#############################################
+## looking at outflank - using Tom Oostings R markdown script to determine outliers for the SH dataset
+## created: 20220406
+## last updated: 20220412
+#############################################
+
+### working directory and files in : /Users/allisonmiller/Dropbox/Otago/PhD\ Work/MS_Southern_Hemisphere/WORKING/bioinformatics_SH/working_FINAL_FINAL_DATASET/OutFlank/run20220404
+
+## see communications with Tom Oosting at the bottom of this script and also in emails.
+
+#### 20220406 Here I am testing/adjusting the "Outflank_script_markdown_YourEdits20220404" script to see what happens if I alter the cutoff in pre-Outflank analyses snp filters
+
+### came to the conclusion that adjusting/messing with them did not yield any significant differences to the pca plot 
+
+## so going to use outflank_out17 as the CONSERVATIVE OUTCOME and
+## outflank_out18 as the LESS CONSERVATIVE OUTCOME
+
+
+
+
+---
+title: "OutFlank_script_markdown"
+author: "Tom Oosting"
+date: "09/12/2021"
+output: html_document
+---
+
+```{r}
+library(tidyverse)
+library(vcfR)
+library(qvalue)
+library(OutFLANK)
+library(glue)
+library(runner)
+library(SNPRelate)
+library(SeqArray)
+library(SNPfiltR)
+
+# not including working directory bc was getting this warning: "Warning: The working directory was changed to /Users/allisonmiller/Dropbox/Otago/PhD Work/MS_Southern_Hemisphere/WORKING/bioinformatics_SH/working_FINAL_FINAL_DATASET/OutFlank/run20220404 inside a notebook chunk. The working directory will be reset when the chunk is finished running. Use the knitr root.dir option in the setup chunk to change the working directory for notebook chunks."
+
+#setwd("/Users/allisonmiller/Dropbox/Otago/PhD\ Work/MS_Southern_Hemisphere/WORKING/bioinformatics_SH/working_FINAL_FINAL_DATASET/OutFlank/run20220404")
+
+# ## toms:
+# ##### files and information required
+# vcf_file <- "D:/Victoria University/Trevally/outflank_test/Allison2/Final_SH_filtPrun_300n.snps.vcf.gz"
+# bim_file <- "D:/Victoria University/Trevally/outflank_test/Allison2/binary_fileset_SH.bim"
+# fam_file <- "D:/Victoria University/Trevally/outflank_test/Allison2/binary_fileset_SH2.fam"
+# chr_file <- "D:/Victoria University/Trevally/outflank_test/Allison2/SH_chromosome_forOutFlank_large.tsv"
+# out_dir  <- "D:/Victoria University/Trevally/outflank_test/Allison2/"
+# out_ext  <- "TRE_tot_raw"
+# chr_ext  <- "Contig"
+
+# note: don't need to create a out file (e.g., "outflank_out2") - program will do this
+
+vcf_file <- "/Users/allisonmiller/Dropbox/Otago/PhD Work/MS_Southern_Hemisphere/WORKING/bioinformatics_SH/working_FINAL_FINAL_DATASET/OutFlank/Final_SH_filtPrun_300n.snps.vcf.gz"
+bim_file <- "/Users/allisonmiller/Dropbox/Otago/PhD\ Work/MS_Southern_Hemisphere/WORKING/bioinformatics_SH/working_FINAL_FINAL_DATASET/OutFlank/run20220404/binary_fileset_SH.bim"
+fam_file <- "/Users/allisonmiller/Dropbox/Otago/PhD\ Work/MS_Southern_Hemisphere/WORKING/bioinformatics_SH/working_FINAL_FINAL_DATASET/OutFlank/run20220404/binary_fileset_SH2.fam"
+chr_file <- "/Users/allisonmiller/Dropbox/Otago/PhD\ Work/MS_Southern_Hemisphere/WORKING/bioinformatics_SH/working_FINAL_FINAL_DATASET/OutFlank/run20220404/SH_chromosome_forOutFlank_large.tsv"
+out_dir  <- "/Users/allisonmiller/Dropbox/Otago/PhD\ Work/MS_Southern_Hemisphere/WORKING/bioinformatics_SH/working_FINAL_FINAL_DATASET/OutFlank/run20220404/outflank_out18_FINAL"
+out_ext  <- "SH_final_data20220404"
+chr_ext  <- "Contig"
+
+# # Tom's first parameters used - but these didn't give a great fit of the Frequency vs Fst histogram
+# #outflank_out
+# # ##### set parameters
+# qval           <- 0.05
+# LTrim          <- 0.1
+# RTrim          <- 0.35
+# Hmin           <- 0.1
+# sliding_window <- 500000
+# 
+# # outflank_out12
+# # Trying the below script with missing_by_sample set to __0.6____
+# # and missing_by_snp set to ___0.7_____
+
+# # Tom's first parameters used - but these didn't give a great fit of the Frequency vs Fst histogram
+# #outflank_out
+# # ##### set parameters
+# qval           <- 0.05
+# LTrim          <- 0.1
+# RTrim          <- 0.35
+# Hmin           <- 0.1
+# sliding_window <- 500000
+# 
+# # outflank_out13
+# # Trying the below script with missing_by_sample set to __0.6____
+# # and missing_by_snp set to ___0.7_____
+
+# #Out: "All variants processed
+# maxdepth cutoff is specified, filtered vcfR object will be returned
+# 0.21% of SNPs were above a mean depth of 200 and were removed from the vcf
+# 0% of genotypes fall below a read depth of 10 and were converted to NA
+# no genotype quality cutoff provided, exploratory visualization will be generated.
+# 102 samples are above a 0.6 missing data cutoff, and were removed from VCF
+# cutoff is specified, filtered vcfR object will be returned
+# 49.31% of SNPs fell below a completeness cutoff of 0.7 and were removed from the VCF"
+
+## NOTE: I tried different missing_by_sample and the highest it would allow me to go without getting an error was 0.6. this removed 102 samples (leaving 198) instead of the ~163 samples that it left before, and looked a bit better so going to try to alter the missing_by_snp now
+
+# # Tom's first parameters used - but these didn't give a great fit of the Frequency vs Fst histogram
+# #outflank_out
+# # ##### set parameters
+# qval           <- 0.05
+# LTrim          <- 0.1
+# RTrim          <- 0.35
+# Hmin           <- 0.1
+# sliding_window <- 500000
+# 
+# # outflank_out14
+# # Trying the below script with missing_by_sample set to __0.6____
+# # and missing_by_snp set to ___0.99_____                           <-- SO CHANGING THIS WILL INCREASE THE FREQUENCY AND DECREASE THE NUMBER OF OUTLIERS OVERALL
+# 
+# ## NOTE: intersting, allowing more missing data greatly reduced the number of outliers. not sure, but this MIGHT BE THE BEST ONE SO FAR.
+
+
+# # Tom's first parameters used - but changing the RTrim to .7
+# #outflank_out
+# # ##### set parameters
+# qval           <- 0.05
+# LTrim          <- 0.1
+# RTrim          <- 0.7
+# Hmin           <- 0.1
+# sliding_window <- 500000
+# 
+# # outflank_out15
+# # Trying the below script with missing_by_sample set to __0.6____
+# # and missing_by_snp set to ___0.99_____
+# 
+# ### NOTE: right tail histogram looks a bit better. 
+
+# # Tom's first parameters used - but changing the RTrim to .7
+# #outflank_out
+# # ##### set parameters
+# qval           <- 0.05
+# LTrim          <- 0.1
+# RTrim          <- 0.7
+# Hmin           <- 0.1
+# sliding_window <- 500000
+# 
+# # outflank_out16
+# # Trying the below script with missing_by_sample set to __0.6____
+# # and missing_by_snp set to ___0.99_____
+# # AND TRYING max_depth to __100______ ( was originally set at 200) <-- tried changing this to 150 and 300 but wasn't any better! 
+# # hard_filter was set to __10___ (as it was before)
+# 
+# #out: "maxdepth cutoff is specified, filtered vcfR object will be returned
+# # 3.75% of SNPs were above a mean depth of 100 and were removed from the vcf
+# # 0% of genotypes fall below a read depth of 10 and were converted to NA
+# # no genotype quality cutoff provided, exploratory visualization will be generated.
+# # 107 samples are above a 0.6 missing data cutoff, and were removed from VCF
+# # cutoff is specified, filtered vcfR object will be returned
+# # 81.75% of SNPs fell below a completeness cutoff of 0.99 and were removed from the VCF"
+# 
+# ### NOTE: The fst/frequency fit distribution is a bit better here. Will try 
+
+
+# # Tom's first parameters used - but changing the RTrim to .7
+# #outflank_out
+# # ##### set parameters
+# qval           <- 0.05
+# LTrim          <- 0.1
+# RTrim          <- 0.7
+# Hmin           <- 0.1
+# sliding_window <- 500000
+
+# outflank_out17  MORE CONSERVATIVE
+# Trying the below script with missing_by_sample set to __0.6____
+# and missing_by_snp set to ___0.99_____
+# AND TRYING max_depth to __100______ ( was originally set at 200) A maximum cut off is important because regions with very, very high read depths are likely repetitive ones mapping to multiple parts of the genome.
+# hard_filter was set to __15___ (before it was 10 so going more conservative here) "an integer representing the minimum depth for genotype calls that you wish to retain (e.g. 'depth = 5' would remove all genotypes with a sequencing depth of 4 reads or less)" <-- this didn't seem to do much
+
+# #out:"maxdepth cutoff is specified, filtered vcfR object will be returned
+# 3.75% of SNPs were above a mean depth of 100 and were removed from the vcf
+# 16.6% of genotypes fall below a read depth of 15 and were converted to NA         <--- more removed than out18 below
+# no genotype quality cutoff provided, exploratory visualization will be generated.
+# 138 samples are above a 0.6 missing data cutoff, and were removed from VCF        <--- 162 samples remained , less than out18 below
+# cutoff is specified, filtered vcfR object will be returned
+# 80.42% of SNPs fell below a completeness cutoff of 0.99 and were removed from the VCF"  <--- lots more snps were removed than out18 below
+
+# NoTEs: maybe a little bit better of a fit, but the right-tail histogram has more variance? so going to just keep it as was, at depth = 10
+
+# # using the outflank_17 but trying missing_by_snp at .7
+# # Tom's first parameters used - but changing the RTrim to .7
+# #outflank_out
+# # ##### set parameters
+# qval           <- 0.05
+# LTrim          <- 0.1
+# RTrim          <- 0.7
+# Hmin           <- 0.1
+# sliding_window <- 500000
+
+# outflank_out18
+# Trying the below script with missing_by_sample set to __0.6____
+# and missing_by_snp set to ___0.7_____     <-- taking this back down to where Tom had it from .99 to .7
+# AND TRYING max_depth to __100______ ( was originally set at 200) A maximum cut off is important because regions with very, very high read depths are likely repetitive ones mapping to multiple parts of the genome.
+# hard_filter was set to __10___ (before it was 10 so going more conservative here) "an integer representing the minimum depth for genotype calls that you wish to retain (e.g. 'depth = 5' would remove all genotypes with a sequencing depth of 4 reads or less)"
+
+# # #out:"maxdepth cutoff is specified, filtered vcfR object will be returned
+# 3.75% of SNPs were above a mean depth of 100 and were removed from the vcf
+# 0% of genotypes fall below a read depth of 10 and were converted to NA            <--- less removed than out17 above
+# no genotype quality cutoff provided, exploratory visualization will be generated.
+# 107 samples are above a 0.6 missing data cutoff, and were removed from VCF        <--- 193 samples remained, more than out17 above
+# cutoff is specified, filtered vcfR object will be returned
+# 50.02% of SNPs fell below a completeness cutoff of 0.7 and were removed from the VCF"  <-- less snps removed than out17 above
+
+# NOTE: seems better than maybe that first outflank_out11 - hitogram of right-tail is a lot more level so will keep this as the "LESS CONSERVATIVE" ONE TO REPORT
+
+
+## tying taking the depth filter to max depth to 50   <--- didn't help much
+# # Tom's first parameters used - but changing the RTrim to .7
+# #outflank_out
+# # ##### set parameters
+# qval           <- 0.05
+# LTrim          <- 0.1
+# RTrim          <- 0.7
+# Hmin           <- 0.1
+# sliding_window <- 500000
+
+# outflank_out19
+# Trying the below script with missing_by_sample set to __0.6____
+# and missing_by_snp set to ___0.7_____     <-- taking this back down to where Tom had it from .99 to .7
+# AND TRYING max_depth to __100______ ( was originally set at 200) A maximum cut off is important because regions with very, very high read depths are likely repetitive ones mapping to multiple parts of the genome.
+# hard_filter was set to __10___ (before it was 10 so going more conservative here) "an integer representing the minimum depth for genotype calls that you wish to retain (e.g. 'depth = 5' would remove all genotypes with a sequencing depth of 4 reads or less)"
+
+
+################### 20220412: Re-running outflank_out18 because it will be the final analysis for the SH ms 
+# # ##### set parameters
+qval           <- 0.05
+LTrim          <- 0.1
+RTrim          <- 0.7
+Hmin           <- 0.1
+sliding_window <- 500000
+
+# "outflank_out18_FINAL"
+# Trying the below script with missing_by_sample set to __0.6____
+# and missing_by_snp set to ___0.7_____     <-- taking this back down to where Tom had it from .99 to .7
+# AND TRYING max_depth to __100______ ( was originally set at 200) A maximum cut off is important because regions with very, very high read depths are likely repetitive ones mapping to multiple parts of the genome.
+# hard_filter was set to __10___ (before it was 10 so going more conservative here) "an integer representing the minimum depth for genotype calls that you wish to retain (e.g. 'depth = 5' would remove all genotypes with a sequencing depth of 4 reads or less)"
+
+# ## Out: "File attributes:
+#   meta lines: 14
+#   header_line: 15
+#   variant count: 92110
+#   column count: 309
+# Meta line 14 read in.
+# All meta lines processed.
+# gt matrix initialized.
+# Character matrix gt created.
+#   Character matrix gt rows: 92110
+#   Character matrix gt cols: 309
+#   skip: 0
+#   nrows: 92110
+#   row_num: 0
+# Processed variant: 92110
+# All variants processed
+# maxdepth cutoff is specified, filtered vcfR object will be returned
+# 3.75% of SNPs were above a mean depth of 100 and were removed from the vcf
+# 0% of genotypes fall below a read depth of 10 and were converted to NA
+# no genotype quality cutoff provided, exploratory visualization will be generated.
+# 107 samples are above a 0.6 missing data cutoff, and were removed from VCF         <--- 193 samples remained
+# cutoff is specified, filtered vcfR object will be returned
+# 50.02% of SNPs fell below a completeness cutoff of 0.7 and were removed from the VCF"  <-- this is kinda a lot :/ but better safe than sorry? 
+
+
+```
+
+```{r}
+#extension to genotype files
+dir.create(out_dir,recursive = T) #dir for Outflank
+outflank_file_ext  <- paste0(out_dir,"/",out_ext)
+#load data
+bim <- read_tsv(bim_file,col_names = F, 
+                col_types = cols(
+                  X1 = col_character(),
+                  X2 = col_character(),
+                  X3 = col_integer(),
+                  X4 = col_integer(),
+                  X5 = col_character(),
+                  X6 = col_character()
+                )) 
+colnames(bim) <- c("CHR","LOC","PAR","POS","REF","ALT")
+bim$CHR <-  as.numeric(str_remove(bim$CHR,chr_ext))
+
+fam <- read_delim(fam_file,col_names = F,delim = " ") ; colnames(fam) <- c("POP","IND","PAT","MAT","SEX","PHE") 
+
+#sample_info <- read_tsv(glue("./data/{dataset}/{dataset}_sample_info.tsv"))
+#load chromosome information
+Chr_info     <- read_tsv(chr_file)
+Chr_info$CHR <-  as.numeric(str_remove(Chr_info$CHR,chr_ext))
+Chr_info <- Chr_info %>% distinct(CHR, .keep_all = T) %>% arrange(CHR) %>% mutate(tot= cumsum(Length)-Length) 
+pops   <- as.character(unique(fam$POP))
+N_pops <- length(pops)
+
+#add genome information to bim file
+bim <- left_join(bim,Chr_info) %>%
+  # Add a cumulative position of each SNP
+  arrange(CHR, POS) %>%
+  mutate(BPcum  = tot+POS)
+
+!is.unsorted(Chr_info$tot)
+```
+
+```{r, fig.height=20, fig.width=16}
+### read VCF file
+vcfR <- vcfR::read.vcfR(vcf_file)
+#hard_filter(vcfR = vcfR)
+
+popmap <- fam %>% dplyr::select(IND,POP)
+colnames(popmap) <-c("id","pop")
+
+#filter dept
+vcfR_filtered <- max_depth(vcfR = vcfR, maxdepth = 100)
+vcfR_filtered <- hard_filter(vcfR = vcfR_filtered, depth = 10)
+
+#filter missing by sample
+#missing_by_sample(vcfR = vcfR_filtered) Here cutoff = "cutoff	a numeric value between 0-1 specifying the maximum proportion of missing data allowed in a sample to be retained for downstream analyses" so if it's set at 0.5 (what Tom originally set, then it cut if the sample has more than 50% missing data)
+# higher = more missing data allowed
+vcfR_filtered <- missing_by_sample(vcfR = vcfR_filtered, popmap = popmap,cutoff = 0.6)
+
+#filter missing by SNP
+#missing_by_snp(vcfR = vcfR_filtered) . Here cutoff = "cutoff	a numeric value between 0-1 specifying the maximum proportion of missing data allowed in a sample to be retained for downstream analyses" so if it's set at 0.7 (what Tom originally set, then it cut if the snp has more than 30% missing data)
+# higher means more missing data allowed
+vcfR_filtered <- missing_by_snp(vcfR = vcfR_filtered, cutoff = 0.7)
+
+#new bim file
+LOC_filtered <- data.frame(LOC =  paste0(getCHROM(vcfR_filtered),":",getPOS(vcfR_filtered)))
+bim_filtered <- left_join(LOC_filtered,bim)
+
+#new_fam file
+IND_filtered <- data.frame(IND = colnames(vcfR_filtered@gt)[-1])
+fam_filtered <- inner_join(IND_filtered,fam)
+fam_sum <- fam_filtered %>% group_by(POP) %>% summarise(n())
+```
+
+```{r}
+#convert vcf to outFLANK format
+geno <- extract.gt(vcfR_filtered) # Character matrix containing the genotypes
+chromosome <- getCHROM(vcfR_filtered) # linkage group
+position   <- getPOS(vcfR_filtered) # Positions in bp
+ID         <- paste0(chromosome,"_",position)
+G <- matrix(NA, nrow = nrow(geno), ncol = ncol(geno))
+G[geno %in% c("0/0", "0|0")]                <- 0
+G[geno %in% c("0/1", "1/0", "1|0", "0|1")]  <- 1
+G[geno %in% c("1/1", "1|1")]                <- 2
+G[geno %in% c(NA)]                          <- 9
+snp <- t(G)
+### estimate FST values
+if(file.exists(glue::glue("{outflank_file_ext}_outliers.tsv"))){
+  
+    fst <- read_tsv(glue::glue("{outflank_file_ext}_FST_estimates.tsv"))  
+    
+} else {
+    fst <- MakeDiploidFSTMat(snp, locusNames = ID, popNames = fam_filtered$POP)
+    fst <- fst %>% mutate(POS       = as.integer(str_extract(LocusName,"[:digit:]*$"))
+                         ,FST_ratio = FST/FSTNoCorr
+                         ,LOC       = str_replace(LocusName,"_",":"))
+    ### write FST estimates ### 
+    write_tsv(fst,glue::glue("{outflank_file_ext}_FST_estimates.tsv"))
+    ### sumary plot SNPs for LG
+    png(glue::glue("{outflank_file_ext}_FST_correction.png"),res = 300, units = "in", width = 12, height = 5)
+    par(mfrow=c(1,2))
+    plot(fst$FST, fst$FSTNoCorr, 
+         xlab="FST", ylab="uncorrected FST",
+         pch=20, col="blue") ; abline(0,1)
+    hist(fst$FSTNoCorr,xlim=c(0,1)  ,breaks=seq(0,1, by=0.001))
+    dev.off()
+} 
+
+### identify outliers
+fst_trim <-OutFLANK(fst, NumberOfSamples = N_pops, qthreshold = qval, Hmin = Hmin,
+                    LeftTrimFraction = LTrim, RightTrimFraction = RTrim)
+fst_trim$results <- left_join(fst_trim$results,bim_filtered) 
+fst_trim$results <- fst_trim$results %>% dplyr::filter(!base::is.na(FST))
+#test <- fst_trim$results
+### select outliers
+candidates     <- which(fst_trim$results$OutlierFlag==TRUE)
+FST_candidates <- fst_trim$results[candidates,]
+
+### thin outliers to remove 
+runner             <-  runner(x   = FST_candidates
+                             ,idx = "BPcum"  
+                             ,f   = function(x){x[["LocusName"]][[which.max(x[["FST"]])]] }     
+                             ,k   = sliding_window
+                             ,at  = seq(from =1, to = max(FST_candidates$BPcum), by = sliding_window)
+                             ,na_pad = FALSE)
+FST_select      <- FST_candidates %>% dplyr::filter(LocusName %in% runner)
+
+if(nrow(FST_select) != 0 ){
+  outliers <- dplyr::select(FST_select,LocusName)
+  write_tsv(outliers, glue::glue("{outflank_file_ext}_outliers.tsv"))
+}
+### create summary plot
+png(glue::glue("{outflank_file_ext}_outfliank_output.png"),res = 300, units = "in", width = 16, height = 10)
+par(mfrow=c(2,2))
+plot(fst_trim$results$He, fst_trim$results$FST, pch=20, col="grey")
+points(FST_candidates$He, FST_candidates$FST, pch=21, col="blue")
+points(FST_select$He, FST_select$FST, pch=21, col="green")
+
+plot(fst_trim$results$BPcum, fst_trim$results$FST, pch=20, col="grey")
+points(FST_candidates$BPcum, FST_candidates$FST, pch=21, col="blue")
+points(FST_select$BPcum, FST_select$FST, pch=21, col="green")
+
+OutFLANKResultsPlotter(fst_trim, withOutliers = TRUE,
+                       NoCorr = TRUE, Hmin = 0.1, binwidth = 0.001, Zoom =
+                         FALSE, RightZoomFraction = 0.05, titletext = NULL)
+
+hist(fst_trim$results$pvaluesRightTail)
+dev.off()
+
+
+POS_df <- FST_select %>% dplyr::select(LocusName) %>% tidyr::separate(LocusName,sep="_",remove=TRUE, into = c("LG","POS"))
+N_all  <- nrow(FST_candidates)
+N_SNPs <- nrow(POS_df)
+
+#write files
+write_tsv(POS_df        ,glue::glue("{outflank_file_ext}_{N_SNPs}_adaptive_sites_q{qval}.tsv"))
+write_tsv(FST_candidates,glue::glue("{outflank_file_ext}_{N_all}_candidates_q{qval}.tsv"))
+write_tsv(FST_select    ,glue::glue("{outflank_file_ext}_{N_SNPs}_outliers_q{qval}.tsv"))
+
+#filter SNPs to new VCF
+fst2 <- left_join(fst,FST_select)
+SNP_for_VCF <- which(!is.na(fst2$qvalues))
+New_vcfR <- vcfR_filtered[SNP_for_VCF,]
+#test_vcfR <- New_vcfR@gt
+colnames(New_vcfR@gt) <- c("FORMAT", fam_filtered$IND)
+#export VCF and VCF.gz
+write.vcf(New_vcfR, file=glue::glue("{outflank_file_ext}_adaptiveSNPs.vcf.gz"), mask=FALSE)
+R.utils::gunzip(glue::glue("{outflank_file_ext}_adaptiveSNPs.vcf.gz"), remove = FALSE )
+
+### convert vcf to gds and perform PCA on adaptive dataset
+SeqArray::seqVCF2GDS(vcf.fn  = glue::glue("{outflank_file_ext}_adaptiveSNPs.vcf"),         out.fn    = glue::glue("{outflank_file_ext}_adaptiveSNPs_SeqArray.gds"))
+#SNPRelate::snpgdsClose(gds_outflank)
+SeqArray::seqGDS2SNP(gdsfile = glue::glue("{outflank_file_ext}_adaptiveSNPs_SeqArray.gds"),out.gdsfn = glue::glue("{outflank_file_ext}_adaptiveSNPs_SNPrelate.gds"))
+
+### load SNPrelate gds file
+#SNPRelate::snpgdsClose(gds_outflank)
+gds_outflank <- SNPRelate::snpgdsOpen(glue::glue("{outflank_file_ext}_adaptiveSNPs_SNPrelate.gds"),readonly = F)
+add.gdsn(gds_outflank,"pop.loc",fam_filtered$POP)
+
+pca <- snpgdsPCA(gds_outflank, snp.id= c(1:N_SNPs), num.thread=2, autosome.only = F)
+pc.percent <- pca$varprop*100
+head(round(pc.percent, 2))
+
+tab <- data.frame(sample.id = pca$sample.id,
+                  pop = factor(fam_filtered$POP)[match(pca$sample.id, fam_filtered$IND)],
+                  EV1 = pca$eigenvect[,1],    # the first eigenvector
+                  EV2 = pca$eigenvect[,2],    # the second eigenvector
+                  stringsAsFactors = FALSE)
+#calculate genetic relationship matrix
+GRM <- snpgdsGRM(gds_outflank, sample.id = fam_filtered$IND, method = "Eigenstrat", autosome.only = FALSE)
+#perform abd plot PCA
+png(filename =  glue::glue("{outflank_file_ext}_PCA.png"), width = 8, height = 4, units = "in", res = 300) 
+    ggplot(tab,aes(EV1,EV2, color = pop))+
+    geom_point()+
+    xlab(paste0("eigenvector1 - ",round(pc.percent[1],2),"%"))+
+    ylab(paste0("eigenvector2 - ",round(pc.percent[2],2),"%"))+
+    geom_text(aes(label = sample.id), vjust = 0, hjust = 0)
+dev.off()
+
+
+
+```
+
+### outflank_out results: this created plots but I think I need to tweak the trim parameters because of the peak in the "SH_final_data20220404_outfliank_output.png" Frequency vs Fst plot - it is not a good
+# fit: "Check the fit and make sure it looks good, especially in the right tail:"
+# so checking out the Outflank vignette
+
+# browseVignettes("OutFLANK") # <--- note I think this is old because there was this one too i found online: http://rstudio-pubs-static.s3.amazonaws.com/305384_9aee1c1046394fb9bd8e449453d72847.html
+# not sure which is the most up-to-date
+
+## Also I read this about the chi-squared distribution fit (aka the blue line) from this website: https://baylab.github.io/MarineGenomics/week-7-fst-and-outlier-analysis.html
+#"FSTbar=mean FST across the whole genome The yellow bars are the histogram of the FST values The blue line is the Chi-Squared Distribution fit to the data It is hard to fit the Chi-Squared Distribution to a population with high gene flow, aka this method doesn’t work great for marine species We will just progress forward, but keep this in mind for any future work you may do."
+# so maybe this isn't the best way (fst) to look for outliers...
+
+### going to try to run again with different trim methods and put in the outfolder: outflank_out2
+
+# was previously
+# ##### set parameters
+# qval           <- 0.05
+# LTrim          <- 0.1
+# RTrim          <- 0.35
+# Hmin           <- 0.1
+# sliding_window <- 500000
+
+# new parameters used for outflank_out2
+##### set parameters
+#qval           <- 0.05
+#LTrim          <- 0.1
+#RTrim          <- 0.1
+#Hmin           <- 0.1
+#sliding_window <- 500000
+
+## outflank_out2 didn't give much difference from outflank_out so trying again:
+
+## another helpful vignette: https://adnguyen.github.io/2017_Ecological_Genomics/Tutorial/2017-04-03_Popgenomics5_outlier_annotations_DAPC_OutFLANK.html
+
+## Changing the LTrim helped a bit :
+##### set parameters
+# outflank_out4
+# qval           <- 0.05
+# LTrim          <- 0.35
+# RTrim          <- 0.35
+# Hmin           <- 0.1
+# sliding_window <- 500000
+
+
+### 20220404 not getting any luck with "tweaking" the parameters. So emailed Tom to see if he had any recommendations
+
+## more info from tom on 20220406:
+# "Yes, it’s a bit difficult to get distribution of p-values right. The assumption is that when most if not all SNPs are neutral you will have uniform histogram of p-values (bottom right).
+# You could apply additional filters to perhaps get rid off low quality SNPs prior to doing the analyses.
+# So try setting a filter for minimum allele frequency to 0.05, this removes rare alleles that may create a stochastic signal in your data set.
+# You generally want to watch out with rare alleles (the reason for having the Hmin set to 0.1) because you don’t know whether an allele only found in one population is unique/adaptive, or you just haven’t sampled enough to find it in other populations.
+# In the updated script I’m working on the function where you can choose in how many populations/sample location a SNP has to be present before you want to use in the analyses.
+# I’ve also found out the OutFlank will not work properly if you only have 2 or 3 populations, in that case something like PCadapt would be better.
+# I’ve run various outlier analyses on my data set and I hardly get any overlapping SNPs, very frustrating…"
+# I’ll send you the new script as soon as I’ve finished the adding in the additional functions.
+# For now try some filter steps to get rid of low quality SNPs prior to starting the analyses and keep the Hmin in 0.1.
+
+### notes on filtering:
+
+# Depth: You should always include a minimum depth filter and ideally also a maximum depth one too. Minimum depth cutoffs will remove false positive calls and will ensure higher quality calls too. A maximum cut off is important because regions with very, very high read depths are likely repetitive ones mapping to multiple parts of the genome. -->10x is a good rule of thumb as a minimum cutoff for read depth, although if we wanted to be conservative, we could go with 15x.
+
+# Quality Genotype quality is also an important filter - essentially you should not trust any genotype with a Phred score below 20 which suggests a less than 99% accuracy. -->
+# Minor allele frequency MAF can cause big problems with SNP calls - and also inflate statistical estimates downstream. Ideally you want an idea of the distribution of your allelic frequencies but 0.05 to 0.10 is a reasonable cut-off. You should keep in mind however that some analyses, particularly demographic inference can be biased by MAF thresholds. -->
+# Missing data How much missing data are you willing to tolerate? It will depend on the study but typically any site with >25% missing data should be dropped.
+
+# 20220412: After trying the different parameter setting multiple times with no obvious changes - besides the number of snps - to the PCA plot, I decide to go with outflank_out18. This wasn't as conservative as outflank_out17, but I think it had a better right-tail histogram. Note that I couldn't get the distribution curve to fit as nicely as I would have liked, but this was the best I was going to get it. This out18 gave 193 samples with multiple outliers that separted nicely into three main groups Nz, Tasmania+S.aus, and W. aus - 7 outlier snps were very obvious to Western Australia. There was also one weird little S. aus outlier that was nestled in the NZ group. 
+
+# need to find out what this S.aus outlier is as well as the 7 from W. aus. Then will need to find the sequences for each of the outliers and blast them to NCBI via Geneious megablast and see what they match to best.
+
+
+#### Trying to see if I can get the pca plot to give me individual snp names:
+
+### load SNPrelate gds file
+#SNPRelate::snpgdsClose(gds_outflank)
+gds_outflank <- SNPRelate::snpgdsOpen(glue::glue("{outflank_file_ext}_adaptiveSNPs_SNPrelate.gds"),readonly = F)
+add.gdsn(gds_outflank,"pop.loc",fam_filtered$POP)
+
+pca <- snpgdsPCA(gds_outflank, snp.id= c(1:N_SNPs), num.thread=2, autosome.only = F)
+pc.percent <- pca$varprop*100
+head(round(pc.percent, 2))
+
+tab <- data.frame(sample.id = pca$sample.id,
+                  pop = factor(fam_filtered$POP)[match(pca$sample.id, fam_filtered$IND)],
+                  EV1 = pca$eigenvect[,1],    # the first eigenvector
+                  EV2 = pca$eigenvect[,2],    # the second eigenvector
+                  stringsAsFactors = FALSE)
+#calculate genetic relationship matrix
+GRM <- snpgdsGRM(gds_outflank, sample.id = fam_filtered$IND, method = "Eigenstrat", autosome.only = FALSE)
+#perform abd plot PCA
+png(filename =  glue::glue("{outflank_file_ext}_PCA.png"), width = 8, height = 4, units = "in", res = 300) 
+    ggplot(tab,aes(EV1,EV2, color = pop))+
+    geom_point()+
+    xlab(paste0("eigenvector1 - ",round(pc.percent[1],2),"%"))+
+    ylab(paste0("eigenvector2 - ",round(pc.percent[2],2),"%"))
+dev.off()
+
+
+
+
+
+#########################################################################################
+# this is if yo want to run outflank without filtering
+# warning - output files are names the same 
+# so you will overwrite output from filtered data unless you rename file you want to keep
+#########################################################################################
+## for this script see the original R markdown that Tom Oostings emailed 
